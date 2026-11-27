@@ -21,8 +21,11 @@ jobs:
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           mkdir www && cp ../index.html www/index.html
-          npx cap init "Tabela e Anotador" com.anotador.tabela --web-dir www
+          npx cap init "Bruno Elias" com.anotador.tabela --web-dir www
           npx cap add android
+          mkdir assets && cp ../icon.png assets/icon-only.png
+          npm install @capacitor/assets
+          npx capacitor-assets generate --android --iconBackgroundColor '#d6246e' --iconBackgroundColorDark '#d6246e'
           npx cap sync android
       - name: Compilar APK
         run: |
