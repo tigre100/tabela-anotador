@@ -296,4 +296,358 @@ function vFinal() {
   var sd = stand(), o = sd.ord, n = o.length, h = '';
   if (sd.open) h += '<p class="mut">Classificação provisória: ainda há jogos não encerrados.</p>';
   h += '<div class="card mt"><b>Final: 1º x 2º</b><div style="height:10px"></div>' + fside(0, 0, o[0]) + fside(0, 1, o[1]) + fdone(0) + '</div>';
-  if (n > 3) h += '<div class="card mt"><
+  if (n > 3) h += '<div class="card mt"><b>Final: 1º x 2º</b><div style="height:10px"></div>' + fside(0, 0, o[0]) + fside(0, 1, o[1]) + fdone(0) + '</div>';
+  if (n > 3) h += '<div class="card mt"><b>Eliminação: ' + (n - 1) + 'º x ' + n + 'º</b><div style="height:10px"></div>' + fside(1, 0, o[n - 2]) + fside(1, 1, o[n - 1]) + fdone(1) + '</div>';
+  var rf = fres(0, o[0], o[1]), re = n > 3 ? fres(1, o[n - 2], o[n - 1]) : null;
+  if (rf) h += '<div class="card"><b>🏆 Campeão: ' + esc(S.players[rf.w].n) + '</b></div>';
+  if (re) h += '<div class="card"><b>Eliminado: ' + esc(S.players[re.l].n) + '</b></div>';
+  else if (n === 3 && !sd.open) h += '<div class="card"><b>Eliminado: ' + esc(S.players[o[2]].n) + '</b></div>';
+  return h;
+}
+function fscore(k, s, d) { var f = S.fin[k], p = s ? 'sb' : 'sa'; f[p] = Math.max(0, f[p] + d); save(); render(); }
+function fdoneSet(k, v) { S.fin[k].done = v; save(); render(); }
+function fcard(k, t, a, b) {
+  return '<div class="card mt"><b>' + t + '</b><div style="height:10px"></div>' + fside(k, 0, a) + fside(k, 1, b) + fdone(k) + '</div>';
+}
+function vFinal2() {
+  var sd = stand(), o = sd.ord, n = o.length, h = '';
+  var r0 = n > 3 ? fres(0, o[0], o[1]) : null;
+  var r1 = n > 2 ? fres(1, o[n - 2], o[n - 1]) : null;
+  if (sd.open) h += '<p class="mut">Classificação provisória: ainda há jogos não encerrados.</p>';
+  if (n > 3) h += fcard(0, 'Jogo dos vencedores: 1º x 2º', o[0], o[1]);
+  if (n > 2) h += fcard(1, 'Jogo dos perdedores: ' + (n - 1) + 'º x ' + n + 'º', o[n - 2], o[n - 1]);
+  var A = n > 3 ? (r0 ? r0.w : null) : o[0];
+  var B = n > 2 ? (r1 ? r1.w : null) : o[1];
+  if (A === null || B === null) return h + '<div class="card"><b>Último jogo</b><p class="mut">Encerre os jogos acima para definir quem joga o último jogo.</p></div>';
+  h += fcard(2, 'Último jogo: vencedor x vencedor', A, B);
+  var rl = fres(2, A, B);
+  if (rl) h += '<div class="card"><b>🏆 Campeão: ' + esc(S.players[rl.w].n) + '</b></div>';
+  if (r1) h += '<div class="card"><b>Eliminado: ' + esc(S.players[r1.l].n) + '</b></div>';
+  else if (n === 2 && rl) h += '<div class="card"><b>Eliminado: ' + esc(S.players[rl.l].n) + '</b></div>';
+  h += fbtn();
+  return h;
+}
+function kk(n) { return ['g', 's', 'b'][n]; }
+function ticon(k) {
+  var t = S.trophy;
+  if (t[k]) return '<img class="ti" src="' + esc(t[k]) + '">';
+  if (k === 's' && t.g) return '<img class="ti" style="filter:grayscale(1)" src="' + esc(t.g) + '">';
+  return k === 'g' ? '🏆' : k === 's' ? '🥈' : '🥉';
+}
+function tro(p) {
+  var parts = [];
+  ['g', 's', 'b'].forEach(function (k) { if (p[k]) parts.push(ticon(k) + ' ' + p[k]); });
+  return parts.length ? '<span class="tr">' + parts.join(' &nbsp; ') + '</span>' : '';
+}
+function tpick(n, label) {
+  var k = kk(n);
+  return '<div class="row" style="margin-bottom:8px"><div style="width:40px;text-align:center;font-size:26px">' + ticon(k) + '</div><label class="btn">' + label +
+    '<input type="file" accept="image/*" hidden onchange="onTrophy(' + n + ',this.files[0])"></label>' +
+    (S.trophy[k] ? '<button class="btn" onclick="clearTrophy(' + n + ')">Remover</button>' : '') + '</div>';
+}
+function tcounts(i) {
+  var p = S.roster[i];
+  function c(n) {
+    var k = kk(n);
+    return '<div class="row" style="flex:1 1 45%;justify-content:center">' + ticon(k) +
+      '<button class="pm" style="width:36px;height:36px;font-size:20px" onclick="tcount(' + i + ',' + n + ',-1)">−</button><b>' + (p[k] || 0) +
+      '</b><button class="pm" style="width:36px;height:36px;font-size:20px" onclick="tcount(' + i + ',' + n + ',1)">+</button></div>';
+  }
+  return '<div class="row" style="margin-top:10px;flex-wrap:wrap">' + c(0) + c(1) + c(2) + '</div>';
+}
+function tcount(i, n, d) { var k = kk(n); S.roster[i][k] = Math.max(0, (S.roster[i][k] || 0) + d); save(); render(); }
+function onTrophy(n, file) {
+  if (!file) return;
+  var r = new FileReader();
+  r.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var sc = Math.min(1, 160 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      S.trophy[kk(n)] = cv.toDataURL('image/png'); save(); render();
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+function clearTrophy(n) { S.trophy[kk(n)] = ''; save(); render(); }
+var armedD = null;
+function prof(id) { return S.roster.filter(function (p) { return p.id === id; })[0]; }
+function winners() {
+  if (S.mode === 'duelo') {
+    var sd = stand(), o = sd.ord, n = o.length;
+    var r0 = n > 3 ? fres(0, o[0], o[1]) : null, r1 = n > 2 ? fres(1, o[n - 2], o[n - 1]) : null;
+    var A = n > 3 ? (r0 ? r0.w : null) : o[0], B = n > 2 ? (r1 ? r1.w : null) : o[1];
+    if (A === null || B === null) return null;
+    var fr = fres(2, A, B);
+    if (!fr) return null;
+    var rk = [fr.w, fr.l];
+    if (n === 3) rk.push(r1.l);
+    else if (n > 3) {
+      rk.push(r0.l);
+      sd.ord.forEach(function (x) { if (x !== fr.w && x !== fr.l && x !== r0.l && x !== r1.l) rk.push(x); });
+      rk.push(r1.l);
+    }
+    fr.rank = rk; fr.t = rk.length > 2 ? rk[2] : null; fr.f = rk.length > 3 ? rk[3] : null;
+    return fr;
+  }
+  if (!S.gdone) return null;
+  var t = S.players.map(function (_, i) { return i; }).sort(function (a, b) { return total(b) - total(a) || a - b; });
+  if (!total(t[0])) return null;
+  return { w: t[0], l: t[1], t: t.length > 2 ? t[2] : null, f: t.length > 3 ? t[3] : null, rank: t };
+}
+function checkAward() {
+  var r = winners(), a = S.award;
+  function pid(i) { return i == null ? null : S.players[i].id; }
+  var nw = r ? pid(r.w) : null, nl = r ? pid(r.l) : null;
+  var nbt = (r && S.bronze !== false) ? pid(r.t) : null;
+  if (a && a.w === nw && a.l === nl) {
+    if ((a.bt || null) !== nbt) {
+      var OB = a.bt ? prof(a.bt) : null;
+      if (OB) OB.b = Math.max(0, OB.b - 1);
+      var NB = nbt ? prof(nbt) : null;
+      if (NB) NB.b++;
+      a.bt = nbt;
+    }
+    a.t = pid(r.t); a.f = pid(r.f); a.ev = S.evName || ''; a.rank = r.rank.map(pid);
+    return;
+  }
+  if (a) {
+    var W = prof(a.w), L = prof(a.l), B = a.bt ? prof(a.bt) : null;
+    if (W) W.g = Math.max(0, W.g - 1);
+    if (L) L.s = Math.max(0, L.s - 1);
+    if (B) B.b = Math.max(0, B.b - 1);
+    S.award = null; showPod = false;
+  }
+  if (r) {
+    S.players[r.w].g++; S.players[r.l].s++;
+    if (nbt) S.players[r.t].b++;
+    S.award = { w: nw, l: nl, t: pid(r.t), f: pid(r.f), bt: nbt, ev: S.evName || '', rank: r.rank.map(pid) };
+    showPod = true;
+  }
+}
+function fbtn() {
+  var h = '', a = S.award;
+  if (a) {
+    var W = prof(a.w), L = prof(a.l);
+    h += '<div class="card"><b>Troféus entregues</b><div class="row" style="margin-top:8px">' + ticon('g') + ' ' + esc(W ? W.n : '') +
+      '</div><div class="row" style="margin-top:6px">' + ticon('s') + ' ' + esc(L ? L.n : '') + '</div></div>' +
+      '<button class="danger" onclick="showPodium()">Ver pódio</button><button class="danger" onclick="novo()">Novo evento (mantém os troféus)</button>';
+  }
+  if (S.mode !== 'duelo') {
+    if (S.gdone) h += '<button class="danger" onclick="gset(false)">Reabrir evento</button>';
+    else if (S.players.some(function (_, i) { return total(i) > 0; })) h += '<button class="danger" onclick="gset(true)">Encerrar evento e dar troféus</button>';
+  }
+  return h;
+}
+function gset(v) { S.gdone = v; save(); render(); }
+function freeProf() {
+  var f = S.roster.filter(function (p) { return S.slots.indexOf(p.id) < 0 && (!S.div || p.dv === S.dvCur); })[0];
+  if (!f) { f = mk(S.roster.length); f.dv = S.div ? S.dvCur : 1; S.roster.push(f); }
+  return f;
+}
+function dlist() {
+  var L = [];
+  for (var k = 1; k <= (S.nd || 1); k++) L.push({ k: k, n: k + 'ª divisão' });
+  if (S.entry) L.push({ k: 9, n: 'Divisão de entrada' });
+  return L;
+}
+function divName(k) { var d = dlist().filter(function (x) { return x.k === k; })[0]; return d ? d.n : '1ª divisão'; }
+function dopts(cur) {
+  return dlist().map(function (d) { return '<option value="' + d.k + '"' + (d.k === cur ? ' selected' : '') + '>' + esc(d.n) + '</option>'; }).join('');
+}
+function fmsg(a) {
+  if (!S.div) return 'se manteve na liga';
+  var L = dlist(), idx = -1;
+  L.forEach(function (d, i) { if (d.k === S.dvCur) idx = i; });
+  var rk = (a && a.rank) || [], pos = a ? rk.indexOf(a.f) : -1, m = moves(rk, S.dvCur);
+  if (pos >= 0 && pos < m.N && idx > 0) return 'subirá para a ' + L[idx - 1].n;
+  if (pos >= 0 && pos >= rk.length - m.N && idx >= 0 && idx < L.length - 1) return 'cairá para a ' + L[idx + 1].n;
+  return 'se manteve na ' + (L[idx] ? L[idx].n : 'liga');
+}
+function divUI() {
+  if (!S.div) return '';
+  var h = '<div class="chips" style="margin:12px 0 6px">';
+  dlist().forEach(function (d) { h += '<button class="chip' + (d.k === S.dvCur ? ' on' : '') + '" onclick="selDiv(' + d.k + ')">' + esc(d.n) + '</button>'; });
+  h += '</div>';
+  var b = '';
+  if (S.nd === 1) b += '<button class="btn" onclick="addDiv(2)">+ Criar 2ª divisão</button> ';
+  if (S.nd === 2) b += '<button class="btn" onclick="addDiv(3)">+ Criar 3ª divisão</button> ';
+  if (S.nd >= 2 && !S.entry) b += '<button class="btn" onclick="addDiv(9)">+ Criar divisão de entrada</button>';
+  if (b) h += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + b + '</div>';
+  if (S.nd > 1 || S.entry) h += '<p class="mut" style="margin:8px 0 0">Trocar de divisão começa um evento novo (os troféus ficam). A divisão de cada perfil é escolhida na aba Perfis.</p>';
+  return h + seasonUI();
+}
+function addDiv(x) { if (x === 9) S.entry = true; else S.nd = x; save(); render(); }
+function selDiv(k) {
+  var n = S.slots.length;
+  snapRes();
+  S.dvCur = k;
+  S.slots = S.roster.filter(function (p) { return p.dv === k; }).slice(0, n).map(function (p) { return p.id; });
+  clearEvent();
+}
+function setPdv(j, v) { S.roster[j].dv = +v; fit(); save(); render(); }
+function setBronze(b) { S.bronze = b; save(); render(); }
+var armedS = false;
+function moves(rank, k) {
+  var L = dlist(), idx = -1, n = rank.length;
+  L.forEach(function (d, i) { if (d.k === k) idx = i; });
+  var N = Math.min(S.mv || 4, Math.floor(n / 2));
+  return { N: N, up: idx > 0 ? rank.slice(0, N) : [], down: (idx >= 0 && idx < L.length - 1) ? rank.slice(n - N) : [] };
+}
+function names(ids) { return ids.map(function (id) { var p = prof(id); return p ? esc(p.n) : ''; }).join(', '); }
+function snapRes() {
+  var a = S.award;
+  if (!a || !a.rank || !S.div) return;
+  var m = moves(a.rank, S.dvCur);
+  S.sres = S.sres || {};
+  S.sres[S.dvCur] = { up: m.up, down: m.down };
+}
+function clearEvent() { showPod = false; S.award = null; S.gdone = false; S.scores = []; S.matches = []; S.fin = null; cur = 0; fit(); save(); render(); }
+function novo() { snapRes(); clearEvent(); }
+function fillSlots() {
+  var n = S.slots.length;
+  S.slots = S.roster.filter(function (p) { return p.dv === S.dvCur; }).slice(0, n).map(function (p) { return p.id; });
+}
+function endSeason() {
+  if (!armedS) { armedS = true; render(); setTimeout(function () { armedS = false; render(); }, 3000); return; }
+  armedS = false;
+  snapRes();
+  var L = dlist();
+  Object.keys(S.sres || {}).forEach(function (key) {
+    var r = S.sres[key], idx = -1;
+    L.forEach(function (d, i) { if (d.k === +key) idx = i; });
+    if (idx < 0) return;
+    r.up.forEach(function (id) { var q = prof(id); if (q && idx > 0) q.dv = L[idx - 1].k; });
+    r.down.forEach(function (id) { var q = prof(id); if (q && idx < L.length - 1) q.dv = L[idx + 1].k; });
+  });
+  S.season = (S.season || 1) + 1; S.sres = {};
+  fillSlots();
+  clearEvent();
+}
+function seasonUI() {
+  var h = '<div class="row sp" style="margin-top:14px"><span>Sobem/descem por temporada</span>' + stepper(3, S.mv || 4) + '</div>' +
+    '<p class="mut" style="margin:6px 0 0">Neste evento: ' + Math.min(S.mv || 4, Math.floor(S.players.length / 2)) + ' (no máximo metade dos jogadores). Quem está na 1ª divisão não sobe e quem está na última divisão não desce.</p>';
+  var rec = {};
+  Object.keys(S.sres || {}).forEach(function (k) { rec[k] = S.sres[k]; });
+  if (S.award && S.award.rank) { var m = moves(S.award.rank, S.dvCur); rec[S.dvCur] = { up: m.up, down: m.down }; }
+  var ks = Object.keys(rec);
+  if (ks.length) {
+    h += '<div class="mut" style="margin-top:10px">Resultados da temporada ' + (S.season || 1) + ':</div>';
+    ks.forEach(function (key) {
+      var r = rec[key];
+      h += '<div style="margin-top:4px;font-size:14px"><b>' + esc(divName(+key)) + '</b>' + (r.up.length ? '<br>⬆️ ' + names(r.up) : '') + (r.down.length ? '<br>⬇️ ' + names(r.down) : '') + '</div>';
+    });
+  }
+  return h + '<button class="danger" style="margin-top:12px" onclick="endSeason()">' + (armedS ? 'Toque de novo para confirmar' : 'Encerrar temporada ' + (S.season || 1)) + '</button>';
+}
+function movesHTML(a) {
+  if (!S.div || !a.rank) return '';
+  var m = moves(a.rank, S.dvCur), h = '';
+  if (m.up.length) h += '<div style="margin-top:14px;text-align:left"><b>⬆️ Sobem de divisão</b><div class="mut">' + names(m.up) + '</div></div>';
+  if (m.down.length) h += '<div style="margin-top:10px;text-align:left"><b>⬇️ Descem de divisão</b><div class="mut">' + names(m.down) + '</div></div>';
+  return h;
+}
+var showPod = false;
+function showPodium() { showPod = true; render(); }
+function closePod() { showPod = false; render(); }
+function setEv(v) { S.evName = v; save(); }
+function setDiv(b) { S.div = b; save(); render(); }
+function bigTr() { return S.trophy.g ? '<img src="' + esc(S.trophy.g) + '">' : '🏆'; }
+function podiumHTML() {
+  var a = S.award;
+  if (!a) return '';
+  var W = prof(a.w), L = prof(a.l), T = a.t ? prof(a.t) : null, F = a.f ? prof(a.f) : null;
+  if (!W) return '';
+  var h = '<div class="pod"><div class="podc">';
+  h += '<div class="mut" style="font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.5px">' + (S.evName ? esc(S.evName) + ' · ' : '') + 'Temporada ' + (S.season || 1) + '</div>';
+  if (S.div) h += '<div class="mut" style="font-size:14px">' + esc(divName(S.dvCur)) + '</div>';
+  h += '<div class="bigtr">' + bigTr() + '</div>' +
+    '<div class="av huge" style="--c:' + esc(W.c) + ';margin:8px auto;' + bg(W.f) + '"></div>' +
+    '<div style="font-size:22px;font-weight:800">' + esc(W.n) + ' ganhou o troféu ' + ticon('g') + '</div>';
+  if (L) h += '<div class="podrow" style="--c:' + esc(L.c) + '"><div class="av sm" style="' + bg(L.f) + '"></div><div>' + ticon('s') + ' <b>' + esc(L.n) + '</b><div class="mut">2º lugar</div></div></div>';
+  if (T) h += '<div class="podrow" style="--c:' + esc(T.c) + '"><div class="av sm" style="' + bg(T.f) + '"></div><div>' + ticon('b') + ' <b>' + esc(T.n) + '</b><div class="mut">3º lugar</div></div></div>';
+  if (F) h += '<div class="podrow" style="--c:' + esc(F.c) + '"><div class="av sm" style="' + bg(F.f) + '"></div><div><b>' + esc(F.n) + '</b> ' + fmsg(a) + '<div class="mut">4º lugar</div></div></div>';
+  return h + movesHTML(a) + '<button class="danger" style="margin-top:18px" onclick="closePod()">Fechar</button></div></div>';
+}
+function ropts(id) {
+  var h = '';
+  S.roster.forEach(function (p, j) { h += '<option value="' + j + '"' + (p.id === id ? ' selected' : '') + '>' + esc(p.n) + '</option>'; });
+  return h;
+}
+function setSlot(i, j) {
+  var id = S.roster[+j].id, k = S.slots.indexOf(id);
+  if (k >= 0 && k !== i) S.slots[k] = S.slots[i];
+  S.slots[i] = id;
+  fit(); save(); render();
+}
+function addProf() { S.roster.push(mk(S.roster.length)); save(); render(); }
+function delProf(j) {
+  var p = S.roster[j];
+  if (armedD !== p.id) { armedD = p.id; render(); setTimeout(function () { armedD = null; render(); }, 3000); return; }
+  armedD = null; S.roster.splice(j, 1); fit(); save(); render();
+}
+function render() {
+  var h = tab === "perfis" ? vPerfis() : tab === "perfil" ? vPerfil() : tab === "jogo" ? vJogo() : vTabela();
+  document.getElementById("app").innerHTML = '<div class="wrap">' + h + '</div>' + (showPod ? podiumHTML() : '');
+  ["perfis", "perfil", "jogo", "tabela"].forEach(function (t) {
+    document.getElementById("t-" + t).className = t === tab ? "on" : "";
+  });
+}
+
+/* ---------- Ações ---------- */
+function go(t) { tab = t; render(); window.scrollTo(0, 0); }
+function setCur(r) { cur = r; render(); }
+function step(k, d) {
+  if (k === 0) {
+    var n = Math.min(20, Math.max(2, S.slots.length + d));
+    while (S.slots.length < n) {
+      S.slots.push(freeProf().id);
+    }
+    S.slots.length = n;
+  } else if (k === 1) {
+    S.rounds = Math.min(20, Math.max(1, S.rounds + d));
+  } else if (k === 2) {
+    S.season = Math.max(1, (S.season || 1) + d);
+  } else {
+    S.mv = Math.min(10, Math.max(1, (S.mv || 4) + d));
+  }
+  fit(); save(); render();
+}
+function add(i, d) {
+  S.scores[cur][i] = Math.max(0, S.scores[cur][i] + d);
+  save();
+  document.getElementById("s" + i).textContent = S.scores[cur][i];
+  document.getElementById("t" + i).textContent = total(i);
+}
+function zero() {
+  if (!armed) { armed = true; render(); setTimeout(function () { armed = false; render(); }, 3000); return; }
+  armed = false; S.gdone = false; S.scores = []; S.matches = []; S.fin = null; fit(); save(); render();
+}
+function setN(i, v) { S.roster[i].n = v; save(); }
+function setC(i, v, el) {
+  S.roster[i].c = v; save();
+  el.closest(".card").style.setProperty("--c", v);
+}
+function onFile(i, file) {
+  if (!file) return;
+  var r = new FileReader();
+  r.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var s = Math.min(img.width, img.height), cv = document.createElement("canvas");
+      cv.width = cv.height = 300;
+      cv.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 300, 300);
+      S.roster[i].f = cv.toDataURL("image/jpeg", 0.8);
+      save(); render();
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+
+render();
+</script>
+</body>
+</html>
