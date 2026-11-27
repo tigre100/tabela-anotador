@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tabela e anotador</title>
+<script>
+(function(){var BASE=1;try{var u=localStorage.getItem('upd_html'),v=+localStorage.getItem('upd_ver');
+if(u&&v>BASE&&!window.__upd){
+  if(localStorage.getItem('upd_boot')==='1'){localStorage.removeItem('upd_html');localStorage.removeItem('upd_ver');localStorage.removeItem('upd_boot');}
+  else{localStorage.setItem('upd_boot','1');window.__upd=1;window.__pend=1;setTimeout(function(){window.__pend=0;document.open();document.write(u);document.close();},0);}
+}else if(u&&v<=BASE){localStorage.removeItem('upd_html');localStorage.removeItem('upd_ver');}
+}catch(e){}})();
+</script>
 <style>
 :root{--bg:#f4f4f6;--card:#fff;--tx:#1b1b1f;--mut:#6b6b76;--ac:#d6246e;--ln:#e3e3e8;color-scheme:light;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -68,6 +76,7 @@ select{flex:1;min-width:0;font-size:15px;padding:10px;border-radius:10px;border:
   <button id="t-tabela" onclick="go('tabela')">Tabela</button>
 </nav>
 <script>
+var APP_VER = 1, UPD_URL = "https://raw.githubusercontent.com/tigre100/tabela-anotador/main/index.html";
 var KEY = "tabela_anotador_v1", tab = "perfil", cur = 0, armed = false, saveErr = false;
 var COLORS = ["#0a9a4a","#c0201a","#2563eb","#d97706","#7c3aed","#0891b2","#db2777","#65a30d"];
 var idn = 0;
@@ -138,7 +147,7 @@ function vPerfil() {
     h += '<div class="card row" style="--c:' + esc(p.c) + '"><div class="av" style="' + bg(p.f) + '"></div>' +
       '<select onchange="setSlot(' + i + ',this.value)">' + ropts(p.id) + '</select></div>';
   });
-  h += '<p class="mut">Nome, imagem, cor e troféus são editados na aba Perfis.</p>';
+  h += '<p class="mut">Nome, imagem, cor e troféus são editados na aba Perfis.</p>' + novoBtn();
   return h;
 }
 function vPerfis() {
@@ -152,7 +161,7 @@ function vPerfis() {
       (S.div ? '<div class="row" style="margin-top:10px"><span class="mut">Divisão</span><select onchange="setPdv(' + j + ',this.value)">' + dopts(p.dv) + '</select></div>' : '') + '<div class="row sp" style="margin-top:10px"><span class="mut">' + (uso ? 'Jogando neste evento' : '') + '</span>' +
       (!uso && S.roster.length > 2 ? '<button class="btn" onclick="delProf(' + j + ')">' + (armedD === p.id ? 'Toque de novo para excluir' : 'Excluir') + '</button>' : '') + '</div></div>';
   });
-  h += '<button class="danger" onclick="addProf()">+ Novo perfil</button>';
+  h += '<button class="danger" onclick="addProf()">+ Novo perfil</button>' + updUI();
   if (saveErr) h += '<p class="mut">Não foi possível salvar neste navegador (imagem muito grande?).</p>';
   return h;
 }
@@ -296,7 +305,6 @@ function vFinal() {
   var sd = stand(), o = sd.ord, n = o.length, h = '';
   if (sd.open) h += '<p class="mut">Classificação provisória: ainda há jogos não encerrados.</p>';
   h += '<div class="card mt"><b>Final: 1º x 2º</b><div style="height:10px"></div>' + fside(0, 0, o[0]) + fside(0, 1, o[1]) + fdone(0) + '</div>';
-  if (n > 3) h += '<div class="card mt"><b>Final: 1º x 2º</b><div style="height:10px"></div>' + fside(0, 0, o[0]) + fside(0, 1, o[1]) + fdone(0) + '</div>';
   if (n > 3) h += '<div class="card mt"><b>Eliminação: ' + (n - 1) + 'º x ' + n + 'º</b><div style="height:10px"></div>' + fside(1, 0, o[n - 2]) + fside(1, 1, o[n - 1]) + fdone(1) + '</div>';
   var rf = fres(0, o[0], o[1]), re = n > 3 ? fres(1, o[n - 2], o[n - 1]) : null;
   if (rf) h += '<div class="card"><b>🏆 Campeão: ' + esc(S.players[rf.w].n) + '</b></div>';
@@ -419,7 +427,7 @@ function checkAward() {
     if (L) L.s = Math.max(0, L.s - 1);
     if (B) B.b = Math.max(0, B.b - 1);
     S.award = null; showPod = false;
-  }
+    }
   if (r) {
     S.players[r.w].g++; S.players[r.l].s++;
     if (nbt) S.players[r.t].b++;
@@ -435,6 +443,7 @@ function fbtn() {
       '</div><div class="row" style="margin-top:6px">' + ticon('s') + ' ' + esc(L ? L.n : '') + '</div></div>' +
       '<button class="danger" onclick="showPodium()">Ver pódio</button><button class="danger" onclick="novo()">Novo evento (mantém os troféus)</button>';
   }
+  if (!a) h += novoBtn();
   if (S.mode !== 'duelo') {
     if (S.gdone) h += '<button class="danger" onclick="gset(false)">Reabrir evento</button>';
     else if (S.players.some(function (_, i) { return total(i) > 0; })) h += '<button class="danger" onclick="gset(true)">Encerrar evento e dar troféus</button>';
@@ -477,7 +486,34 @@ function divUI() {
   if (S.nd >= 2 && !S.entry) b += '<button class="btn" onclick="addDiv(9)">+ Criar divisão de entrada</button>';
   if (b) h += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + b + '</div>';
   if (S.nd > 1 || S.entry) h += '<p class="mut" style="margin:8px 0 0">Trocar de divisão começa um evento novo (os troféus ficam). A divisão de cada perfil é escolhida na aba Perfis.</p>';
+  var L = dlist(), dl = '';
+  L.forEach(function (d) { if (d.k !== 1) dl += '<button class="btn" onclick="delDiv(' + d.k + ')">' + (armedV === d.k ? 'Toque de novo para excluir' : 'Excluir ' + esc(d.n)) + '</button> '; });
+  if (dl) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + dl + '</div><p class="mut" style="margin:6px 0 0">Ao excluir uma divisão, os jogadores dela vão para a divisão de cima.</p>';
   return h + seasonUI();
+}
+function delDiv(k) {
+  if (armedV !== k) { armedV = k; render(); setTimeout(function () { armedV = null; render(); }, 3000); return; }
+  armedV = null;
+  var L = dlist(), idx = -1;
+  L.forEach(function (d, i) { if (d.k === k) idx = i; });
+  if (idx < 1) return;
+  var to = L[idx - 1].k, oldCur = S.dvCur;
+  S.roster.forEach(function (p) {
+    if (p.dv === k) p.dv = to;
+    else if (k !== 9 && p.dv > k && p.dv < 9) p.dv = p.dv - 1;
+  });
+  if (k === 9) S.entry = false; else S.nd = Math.max(1, S.nd - 1);
+  if (S.dvCur === k) S.dvCur = to;
+  else if (k !== 9 && S.dvCur > k && S.dvCur < 9) S.dvCur = S.dvCur - 1;
+  S.sres = {};
+  if (S.dvCur !== oldCur) { fillSlots(); clearEvent(); } else { fit(); save(); render(); }
+}
+function novoEv() {
+  if (!armedN) { armedN = true; render(); setTimeout(function () { armedN = false; render(); }, 3000); return; }
+  armedN = false; novo();
+}
+function novoBtn() {
+  return '<button class="danger' + (armedN ? ' arm' : '') + '" onclick="novoEv()">' + (armedN ? 'Toque de novo para confirmar' : 'Novo evento (mantém os troféus)') + '</button>';
 }
 function addDiv(x) { if (x === 9) S.entry = true; else S.nd = x; save(); render(); }
 function selDiv(k) {
@@ -489,7 +525,7 @@ function selDiv(k) {
 }
 function setPdv(j, v) { S.roster[j].dv = +v; fit(); save(); render(); }
 function setBronze(b) { S.bronze = b; save(); render(); }
-var armedS = false;
+var armedS = false, armedV = null, armedN = false;
 function moves(rank, k) {
   var L = dlist(), idx = -1, n = rank.length;
   L.forEach(function (d, i) { if (d.k === k) idx = i; });
@@ -596,6 +632,45 @@ function render() {
   });
 }
 
+/* ---------- Atualizar app ---------- */
+function updHas() { try { return !!localStorage.getItem('upd_html'); } catch (e) { return false; } }
+function updUI() {
+  return '<div class="card" style="margin-top:12px"><b>Atualizar app</b><p class="mut" style="margin:4px 0 10px">Versão ' + APP_VER + (updHas() ? ' (atualizada dentro do app)' : '') + '. Seus perfis, troféus e eventos são mantidos.</p>' +
+    '<button class="danger" onclick="updNet()">Atualizar pela internet</button>' +
+    '<label class="danger" style="display:block;text-align:center;box-sizing:border-box;margin-top:8px">Escolher arquivo .html<input type="file" accept=".html,.htm,.txt,text/html,text/plain" hidden onchange="updFile(this.files[0])"></label>' +
+    (updHas() ? '<button class="danger" onclick="updReset()">Voltar à versão original do app</button>' : '') +
+    '<p id="updmsg" class="mut"></p></div>';
+}
+function updMsg(m) { var e = document.getElementById('updmsg'); if (e) e.textContent = m; }
+function updVer(t) { var m = /APP_VER = (\d+)/.exec(t || ''); return m ? +m[1] : 0; }
+function updOk(t) { return typeof t === 'string' && t.length > 20000 && t.indexOf('</html>') > 0 && t.indexOf('function render') > 0 && t.indexOf('tabela_anotador_v1') > 0 && updVer(t) > 0; }
+function updApply(t) {
+  if (!updOk(t)) { updMsg('Arquivo inválido ou incompleto. Nada foi alterado.'); return; }
+  var v = updVer(t);
+  if (v <= APP_VER) { updMsg('Já está na versão mais recente (' + APP_VER + ').'); return; }
+  try { localStorage.setItem('upd_html', t); localStorage.setItem('upd_ver', String(v)); localStorage.removeItem('upd_boot'); }
+  catch (e) { updMsg('Não foi possível guardar a atualização.'); return; }
+  updMsg('Atualizando para a versão ' + v + '...');
+  setTimeout(function () { location.reload(); }, 400);
+}
+function updNet() {
+  updMsg('Procurando atualização...');
+  fetch(UPD_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); })
+    .then(updApply)
+    .catch(function () { updMsg('Não consegui acessar a internet ou o GitHub. Tente de novo ou use "Escolher arquivo".'); });
+}
+function updFile(file) {
+  if (!file) return;
+  var r = new FileReader();
+  r.onload = function () { updApply(String(r.result)); };
+  r.readAsText(file);
+}
+function updReset() {
+  try { localStorage.removeItem('upd_html'); localStorage.removeItem('upd_ver'); localStorage.removeItem('upd_boot'); } catch (e) {}
+  location.reload();
+}
+
 /* ---------- Ações ---------- */
 function go(t) { tab = t; render(); window.scrollTo(0, 0); }
 function setCur(r) { cur = r; render(); }
@@ -648,6 +723,7 @@ function onFile(i, file) {
 }
 
 render();
+if (!window.__pend) { try { localStorage.setItem('upd_boot', '0'); } catch (e) {} }
 </script>
 </body>
 </html>
